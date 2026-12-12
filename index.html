@@ -1249,7 +1249,7 @@
 
         <div style="border-top:1px solid var(--border-ui); padding-top:14px; text-align:center; font-size:0.7em; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--text);">
             Copyright © 2026 <b>Blending Station</b><br>
-            All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v1.97</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br>
+            All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v1.99</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br>
             <span style="font-size:0.9em; font-weight:600; text-transform:none; letter-spacing:0; color:#475569; margin-top:4px; display:block;"><span id="lg_createdby_m">Creato e pensato da</span> <b style="color:var(--accent);">Kiko</b></span>
         </div>
     </div>
@@ -1517,7 +1517,7 @@
             <span id="lg_disclaimer_d">Nota Legale: Questo strumento è destinato esclusivamente a gas blender certificati. Le miscele di gas devono essere sempre analizzate e validate prima dell'uso. Blending Station declina ogni responsabilità per uso improprio o errori di ricarica.</span>
         </p>
         <div class="footer-copyright">
-            Copyright © 2026 <b>Blending Station</b> | All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v1.97</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br><span style="font-size:0.85em; font-weight:600; text-transform:none; letter-spacing:0; color:#475569;"><span id="lg_createdby_d">Creato e pensato da</span> <b style="color:var(--accent);">Kiko</b></span>
+            Copyright © 2026 <b>Blending Station</b> | All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v1.99</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br><span style="font-size:0.85em; font-weight:600; text-transform:none; letter-spacing:0; color:#475569;"><span id="lg_createdby_d">Creato e pensato da</span> <b style="color:var(--accent);">Kiko</b></span>
         </div>
     </div>
 </footer>
@@ -2193,7 +2193,8 @@
         const gL = gasLabels[lang] || gasLabels['it'];
         // Apply real gas correction if enabled
         const gasModel = localStorage.getItem('gasModel') || 'ideal';
-        const gasTemp = parseFloat(document.getElementById('gasTemp').value) || 20;
+        const _gt = parseFloat(document.getElementById('gasTemp').value);
+        const gasTemp = isFinite(_gt) ? _gt : 20;   // 0 \u00b0C e' un valore valido
         const p0 = Math.max(0, pStartreale);
 
         let _realSol = null;
@@ -3052,7 +3053,12 @@
                 const blob = pdf.output('blob');
                 const file = new File([blob], fileName, { type: 'application/pdf' });
 
-                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                // Come per la Sequenza di Ricarica: il pannello di condivisione nativo
+                // solo su telefono/tablet; su desktop (Windows/Edge incluso) si apre
+                // subito il PDF pronto da stampare.
+                const isMobileDevice = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+                if (isMobileDevice && navigator.canShare && navigator.canShare({ files: [file] })) {
                     navigator.share({ files: [file], title: 'Registro di Miscelazione Gas' }).catch(function(){});
                 } else {
                     pdf.autoPrint();
@@ -3416,49 +3422,54 @@
     }
 
     function solveRealGas(oS, hS, pS, oE, hE, pE, tfO2, tfHe, tfN2, T_C, oPurity, hePurity, order) {
+        // Calcolo a STATO UNICO: la bombola e' un solo sistema fisico. Le moli totali di ogni
+        // stato (residuo, miscela finale, dopo ogni gas aggiunto) si ricavano dalla Z della
+        // miscela in quello stato; le pressioni dei passi sono quelle dello stato cumulativo.
+        // Cosi' la miscela finale e' esattamente quella richiesta alla pressione richiesta.
         oPurity = (oPurity === undefined) ? 1 : oPurity;
         hePurity = (hePurity === undefined) ? 1 : hePurity;
         const nS = Math.max(0, 1 - oS - hS);
         const nE = Math.max(0, 1 - oE - hE);
-        const zmS = zMix(oS, hS, nS, pS, T_C);
-        const nTotS = pS / zmS;
+        const nTotS = pS > 0 ? pS / zMix(oS, hS, nS, pS, T_C) : 0;   // moli (in "bar equivalenti")
+        const nTotE = pE / zMix(oE, hE, nE, pE, T_C);
 
-        let pE_eff = pE;
-        let dHe_b = 0, dAir_b = 0, dO2_b = 0, pFin = pS;
-        let dn_he = 0, dn_o2 = 0, dn_air = 0;
+        // Bilancio in moli (stesso solver del gas ideale): con purezza < 100% l'azoto arriva
+        // sia dal top-off SIA dalle impurita' di O2/Elio.
+        const solM = solveTopOffBlend(oS, hS, nTotS, oE, hE, nTotE, tfO2, tfHe, tfN2, oPurity, hePurity);
+        const dn_he = Math.max(0, solM.dHe);
+        const dn_o2 = Math.max(0, solM.dO2);
+        const dn_air = Math.max(0, nTotE - nTotS - dn_he - dn_o2);
 
-        for (let outer = 0; outer < 80; outer++) {
-            const zmE = zMix(oE, hE, nE, pE_eff, T_C);
-            const nTotE = pE_eff / zmE;
-
-            // Risolve dn_he e dn_o2 insieme (stesso solver usato per il gas ideale,
-            // qui in spazio molare): necessario perché con purezza < 100% l'azoto
-            // arriva sia dal top-off SIA dalle impurità di O2/Elio.
-            const solM = solveTopOffBlend(oS, hS, nTotS, oE, hE, nTotE, tfO2, tfHe, tfN2, oPurity, hePurity);
-            dn_he = Math.max(0, solM.dHe);
-            dn_o2 = Math.max(0, solM.dO2);
-            dn_air = Math.max(0, nTotE - nTotS - dn_he - dn_o2);
-
-            // La conversione moli->bar va fatta nello STESSO ordine in cui i gas
-            // vengono davvero aggiunti (la comprimibilità reale dipende dalla
-            // pressione cumulativa raggiunta in quel momento, non da un ordine
-            // di calcolo fisso e slegato da quello mostrato nella tabella).
-            if (order === 'HE_FIRST') {
-                dHe_b  = molesToBars(dn_he, 'HE', pS, T_C);
-                dO2_b  = molesToBars(dn_o2, 'O2', pS + dHe_b, T_C);
-                dAir_b = molesToBars(dn_air, 'N2', pS + dHe_b + dO2_b, T_C);
-            } else {
-                dO2_b  = molesToBars(dn_o2, 'O2', pS, T_C);
-                dHe_b  = molesToBars(dn_he, 'HE', pS + dO2_b, T_C);
-                dAir_b = molesToBars(dn_air, 'N2', pS + dO2_b + dHe_b, T_C);
+        // Pressione di uno stato con moli (o, h, n) per specie: P = n_tot * Z_miscela(P)
+        const pressureOf = (o, h, n) => {
+            const tot = o + h + n;
+            if (tot <= 0) return 0;
+            let P = tot;
+            for (let i = 0; i < 80; i++) {
+                const Pn = tot * zMix(o / tot, h / tot, n / tot, Math.max(P, 1e-6), T_C);
+                if (Math.abs(Pn - P) < 1e-9) { P = Pn; break; }
+                P = Pn;
             }
+            return P;
+        };
 
-            pFin = pS + dHe_b + dAir_b + dO2_b;
-            const err = pFin - pE;
-            if (Math.abs(err) < 0.01) break;
-            pE_eff -= err * 0.5;
-        }
-        return {dHe: dHe_b, dAir: dAir_b, dO2: dO2_b, pFin,
+        let mO = nTotS * oS, mH = nTotS * hS, mN = nTotS * nS;
+        let pPrev = pS > 0 ? pressureOf(mO, mH, mN) : 0;
+        const inc = { HE: 0, O2: 0, AIR: 0 };
+        const add = {
+            HE:  () => { mH += dn_he * hePurity; mN += dn_he * (1 - hePurity); },
+            O2:  () => { mO += dn_o2 * oPurity;  mN += dn_o2 * (1 - oPurity); },
+            AIR: () => { mO += dn_air * tfO2; mH += dn_air * tfHe; mN += dn_air * tfN2; }
+        };
+        // La conversione moli->bar segue l'ordine in cui i gas vengono davvero aggiunti
+        const seq = (order === 'HE_FIRST') ? ['HE', 'O2', 'AIR'] : ['O2', 'HE', 'AIR'];
+        seq.forEach(function (g) {
+            add[g]();
+            const pNow = pressureOf(mO, mH, mN);
+            inc[g] = pNow - pPrev;
+            pPrev = pNow;
+        });
+        return {dHe: inc.HE, dAir: inc.AIR, dO2: inc.O2, pFin: pPrev,
                 dn_he, dn_o2, dn_air, nTotS};
     }
     // ──────────────────────────────────────────────────────────
@@ -3498,7 +3509,23 @@
             'Temperatura da garrafa depois de arrefecer: normalmente a do local (ou do banho). Predefini\u00e7\u00e3o 20 \u00b0C, a refer\u00eancia dos c\u00e1lculos.',
             'Que parte do calor te\u00f3rico de compress\u00e3o fica no g\u00e1s (a garrafa absorve o resto). Come\u00e7a em 40; calibre-o no seu compressor: anote os bar a quente e, no dia seguinte, a frio, e altere o valor at\u00e9 o c\u00e1lculo coincidir.']
     };
-    let _hotCold = null, _hotInfoKey = null;
+    let _hotCold = null, _hotInfoKey = null, _hotKModel = null;
+
+    // Il "Riscaldamento %" dipende dal modello gas: il modello reale spiega gia' una parte del
+    // calo di pressione (Z a caldo e a freddo), quindi serve una percentuale piu' bassa.
+    // Si ricorda un valore per modello (predefiniti: ideale 40, reale 27).
+    function hotModel() { return localStorage.getItem('gasModel') === 'real' ? 'real' : 'ideal'; }
+    function syncHotK() {
+        const m = hotModel();
+        if (_hotKModel === m) return;
+        _hotKModel = m;
+        let v = null;
+        try {
+            v = localStorage.getItem('hotK2_' + m);
+            if (v === null && m === 'ideal') v = localStorage.getItem('hotK2');
+        } catch (e) {}
+        document.getElementById('hotK').value = (v !== null) ? v : (m === 'real' ? '27' : '40');
+    }
 
     function hotLang() { return HOT_I18N[document.getElementById('langSelect').value] || HOT_I18N.it; }
 
@@ -3551,6 +3578,7 @@
 
     function updateHotCalc() {
         if (!document.getElementById('hotCalcBox')) return;
+        syncHotK();
         const L = hotLang();
         document.getElementById('hc_title').textContent = L[0];
         document.getElementById('hc_p').textContent = L[1];
@@ -3558,7 +3586,7 @@
         document.getElementById('hc_k').textContent = L[3];
         document.getElementById('hotUseBtn').textContent = L[4];
         if (_hotInfoKey) document.getElementById('hotInfo').textContent = L[{ p: 7, amb: 8, k: 9 }[_hotInfoKey]];
-        try { localStorage.setItem('hotAmb', document.getElementById('hotAmb').value); localStorage.setItem('hotK2', document.getElementById('hotK').value); } catch (e) {}
+        try { localStorage.setItem('hotAmb', document.getElementById('hotAmb').value); localStorage.setItem('hotK2_' + hotModel(), document.getElementById('hotK').value); } catch (e) {}
         const res = document.getElementById('hotResult'), btn = document.getElementById('hotUseBtn');
         _hotCold = hotCalcCold();
         if (!_hotCold) { res.innerHTML = ''; btn.style.display = 'none'; return; }
@@ -3575,9 +3603,8 @@
 
     function initHotCalc() {
         try {
-            const a = localStorage.getItem('hotAmb'), k = localStorage.getItem('hotK2');
+            const a = localStorage.getItem('hotAmb');
             if (a !== null) document.getElementById('hotAmb').value = a;
-            if (k !== null) document.getElementById('hotK').value = k;
         } catch (e) {}
         updateHotCalc();
     }
