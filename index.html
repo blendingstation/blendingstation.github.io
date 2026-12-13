@@ -1249,7 +1249,7 @@
 
         <div style="border-top:1px solid var(--border-ui); padding-top:14px; text-align:center; font-size:0.7em; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--text);">
             Copyright © 2026 <b>Blending Station</b><br>
-            All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v2.00</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br>
+            All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v2.01</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br>
             <span style="font-size:0.9em; font-weight:600; text-transform:none; letter-spacing:0; color:#475569; margin-top:4px; display:block;"><span id="lg_createdby_m">Creato e pensato da</span> <b style="color:var(--accent);">Kiko</b></span>
         </div>
     </div>
@@ -1517,7 +1517,7 @@
             <span id="lg_disclaimer_d">Nota Legale: Questo strumento è destinato esclusivamente a gas blender certificati. Le miscele di gas devono essere sempre analizzate e validate prima dell'uso. Blending Station declina ogni responsabilità per uso improprio o errori di ricarica.</span>
         </p>
         <div class="footer-copyright">
-            Copyright © 2026 <b>Blending Station</b> | All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v2.00</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br><span style="font-size:0.85em; font-weight:600; text-transform:none; letter-spacing:0; color:#475569;"><span id="lg_createdby_d">Creato e pensato da</span> <b style="color:var(--accent);">Kiko</b></span>
+            Copyright © 2026 <b>Blending Station</b> | All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v2.01</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br><span style="font-size:0.85em; font-weight:600; text-transform:none; letter-spacing:0; color:#475569;"><span id="lg_createdby_d">Creato e pensato da</span> <b style="color:var(--accent);">Kiko</b></span>
         </div>
     </div>
 </footer>
@@ -3584,6 +3584,7 @@
         return r;
     }
 
+    let _hotReady = false;
     function updateHotCalc() {
         if (!document.getElementById('hotCalcBox')) return;
         syncHotK();
@@ -3594,7 +3595,7 @@
         document.getElementById('hc_k').textContent = L[3];
         document.getElementById('hotUseBtn').textContent = L[4];
         if (_hotInfoKey) document.getElementById('hotInfo').textContent = L[{ p: 7, amb: 8, k: 9 }[_hotInfoKey]];
-        try { localStorage.setItem('hotAmb', document.getElementById('hotAmb').value); localStorage.setItem('hotK2_' + hotModel(), document.getElementById('hotK').value); } catch (e) {}
+        if (_hotReady) try { localStorage.setItem('hotAmb', document.getElementById('hotAmb').value); localStorage.setItem('hotP', document.getElementById('hotP').value); localStorage.setItem('hotK2_' + hotModel(), document.getElementById('hotK').value); } catch (e) {}
         const res = document.getElementById('hotResult'), btn = document.getElementById('hotUseBtn');
         _hotCold = hotCalcCold();
         if (!_hotCold) { res.innerHTML = ''; btn.style.display = 'none'; return; }
@@ -3613,7 +3614,10 @@
         try {
             const a = localStorage.getItem('hotAmb');
             if (a !== null) document.getElementById('hotAmb').value = a;
+            const p = localStorage.getItem('hotP');
+            if (p !== null) document.getElementById('hotP').value = p;
         } catch (e) {}
+        _hotReady = true;
         updateHotCalc();
     }
 
