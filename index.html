@@ -1249,7 +1249,7 @@
 
         <div style="border-top:1px solid var(--border-ui); padding-top:14px; text-align:center; font-size:0.7em; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--text);">
             Copyright © 2026 <b>Blending Station</b><br>
-            All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v1.99</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br>
+            All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v2.00</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br>
             <span style="font-size:0.9em; font-weight:600; text-transform:none; letter-spacing:0; color:#475569; margin-top:4px; display:block;"><span id="lg_createdby_m">Creato e pensato da</span> <b style="color:var(--accent);">Kiko</b></span>
         </div>
     </div>
@@ -1517,7 +1517,7 @@
             <span id="lg_disclaimer_d">Nota Legale: Questo strumento è destinato esclusivamente a gas blender certificati. Le miscele di gas devono essere sempre analizzate e validate prima dell'uso. Blending Station declina ogni responsabilità per uso improprio o errori di ricarica.</span>
         </p>
         <div class="footer-copyright">
-            Copyright © 2026 <b>Blending Station</b> | All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v1.99</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br><span style="font-size:0.85em; font-weight:600; text-transform:none; letter-spacing:0; color:#475569;"><span id="lg_createdby_d">Creato e pensato da</span> <b style="color:var(--accent);">Kiko</b></span>
+            Copyright © 2026 <b>Blending Station</b> | All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v2.00</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br><span style="font-size:0.85em; font-weight:600; text-transform:none; letter-spacing:0; color:#475569;"><span id="lg_createdby_d">Creato e pensato da</span> <b style="color:var(--accent);">Kiko</b></span>
         </div>
     </div>
 </footer>
@@ -2794,13 +2794,21 @@
         });
     }
 
+    // Pannello di condivisione nativo solo su telefono/tablet. Su desktop (Windows/Edge incluso)
+    // si apre invece il PDF pronto da stampare, con l'elenco stampanti del sistema.
+    // iPad in modalita' "sito desktop" si presenta come Mac: lo riconosce il touch.
+    function isMobileDeviceCheck() {
+        return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
     function printReceiptWiFi() {
         const btn = document.getElementById('btn_print_wifi');
         const originalHTML = btn ? btn.innerHTML : '';
         if (btn) { btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Generando...'; btn.disabled = true; }
 
         const probeFile = new File(['x'], 'probe.pdf', { type: 'application/pdf' });
-        const canShareFiles = !!(navigator.canShare && navigator.canShare({ files: [probeFile] }));
+        const canShareFiles = isMobileDeviceCheck() && !!(navigator.canShare && navigator.canShare({ files: [probeFile] }));
 
         _buildReceiptPDF().then(doc => {
             const customer = (document.getElementById('customerName').value || '').replace(/\s+/g, '_');
@@ -3056,7 +3064,7 @@
                 // Come per la Sequenza di Ricarica: il pannello di condivisione nativo
                 // solo su telefono/tablet; su desktop (Windows/Edge incluso) si apre
                 // subito il PDF pronto da stampare.
-                const isMobileDevice = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+                const isMobileDevice = isMobileDeviceCheck();
 
                 if (isMobileDevice && navigator.canShare && navigator.canShare({ files: [file] })) {
                     navigator.share({ files: [file], title: 'Registro di Miscelazione Gas' }).catch(function(){});
@@ -3265,7 +3273,7 @@
                 // su telefono/tablet: Windows (Edge) e talvolta macOS lo supportano
                 // anche da desktop, dove però l'utente si aspetta di vedere subito
                 // il PDF pronto da stampare, non un pannello "Condividi con...".
-                const isMobileDevice = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+                const isMobileDevice = isMobileDeviceCheck();
 
                 if (isMobileDevice && navigator.canShare && navigator.canShare({ files: [file] })) {
                     navigator.share({ files: [file], title: 'Sequenza di Ricarica' }).catch(function(){});
