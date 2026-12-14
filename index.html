@@ -1249,7 +1249,7 @@
 
         <div style="border-top:1px solid var(--border-ui); padding-top:14px; text-align:center; font-size:0.7em; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--text);">
             Copyright © 2026 <b>Blending Station</b><br>
-            All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v2.03</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br>
+            All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v2.05</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br>
             <span style="font-size:0.9em; font-weight:600; text-transform:none; letter-spacing:0; color:#475569; margin-top:4px; display:block;"><span id="lg_createdby_m">Creato e pensato da</span> <b style="color:var(--accent);">Kiko</b></span>
         </div>
     </div>
@@ -1517,7 +1517,7 @@
             <span id="lg_disclaimer_d">Nota Legale: Questo strumento è destinato esclusivamente a gas blender certificati. Le miscele di gas devono essere sempre analizzate e validate prima dell'uso. Blending Station declina ogni responsabilità per uso improprio o errori di ricarica.</span>
         </p>
         <div class="footer-copyright">
-            Copyright © 2026 <b>Blending Station</b> | All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v2.03</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br><span style="font-size:0.85em; font-weight:600; text-transform:none; letter-spacing:0; color:#475569;"><span id="lg_createdby_d">Creato e pensato da</span> <b style="color:var(--accent);">Kiko</b></span>
+            Copyright © 2026 <b>Blending Station</b> | All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v2.05</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br><span style="font-size:0.85em; font-weight:600; text-transform:none; letter-spacing:0; color:#475569;"><span id="lg_createdby_d">Creato e pensato da</span> <b style="color:var(--accent);">Kiko</b></span>
         </div>
     </div>
 </footer>
@@ -1812,7 +1812,7 @@
         // testo sì se non gestito qui — altrimenti tornerebbe sempre a "Gas Ideale")
         var gmBadge = document.getElementById('gasModelBadge');
         if (gmBadge) {
-            var activeModel = localStorage.getItem('gasModel') || 'ideal';
+            var activeModel = localStorage.getItem('gasModel') || 'real';
             gmBadge.innerText = activeModel === 'real' ? t.ui_gas_real_btn : t.ui_gas_ideal_btn;
         }
 
@@ -2180,6 +2180,25 @@
         dO2 = Math.max(0, dO2);
         dAir = Math.max(0, pE - pStartreale - dHe - dO2);
 
+        // Gas reale: se il piano ideale non lascia posto all'aria (miscela tutta da O2/He sul residuo),
+        // la pressione finale e' fissata dalla composizione: con lo scarico "ideale" finirebbe oltre il
+        // target. Si scarica quanto serve perche' la pressione finale sia davvero quella richiesta.
+        if ((localStorage.getItem('gasModel') || 'real') === 'real' && pStartreale > 0) {
+            const _gtR = parseFloat(document.getElementById('gasTemp').value);
+            const _TR = isFinite(_gtR) ? _gtR : 20;
+            const _pur = getPurityFractions();
+            const _solve = function (pst) { return solveRealGas(oS, hS, pst, oE, hE, pE, tfO2, tfHe, tfN2, _TR, _pur.o2, _pur.he, order); };
+            if (_solve(pStartreale).pFin > pE + 0.3) {
+                let lo = 0, hi = pStartreale;
+                for (let i = 0; i < 60; i++) {
+                    const mid = (lo + hi) / 2;
+                    if (_solve(mid).pFin > pE) hi = mid; else lo = mid;
+                }
+                dScarica += pStartreale - lo;
+                pStartreale = pS - dScarica;
+            }
+        }
+
         handleSafetyEngine(t, oE, hE, pE, oS, hS, pS, dHe, dO2, dAir, dScarica);
         calcBestMix();
 
@@ -2192,7 +2211,7 @@
         const gasLabels = { it: { he: 'ELIO', o2: 'OSSIGENO', air: topOffActive ? 'TOP-OFF' : 'ARIA' }, en: { he: 'HELIUM', o2: 'OXYGEN', air: topOffActive ? 'TOP-OFF' : 'AIR' } };
         const gL = gasLabels[lang] || gasLabels['it'];
         // Apply real gas correction if enabled
-        const gasModel = localStorage.getItem('gasModel') || 'ideal';
+        const gasModel = localStorage.getItem('gasModel') || 'real';
         const _gt = parseFloat(document.getElementById('gasTemp').value);
         const gasTemp = isFinite(_gt) ? _gt : 20;   // 0 \u00b0C e' un valore valido
         const p0 = Math.max(0, pStartreale);
@@ -2244,6 +2263,7 @@
                 window._fsSteps.push({ type: s.type, action: t.ui_action_add, gas: s.n, qty: s.d, fino: runningP, mix: { o: cO, h: cH, n: cN } });
             }
         });
+        window._predMix = predictMixFromSteps(oS, hS, Math.max(0, pStartreale), window._fsSteps, gasTemp, tfO2, tfHe, tfN2, oPurity, hePurity);
         document.getElementById('steps').innerHTML = html;
 
         const profile = document.getElementById('priceProfile').value;
@@ -3002,6 +3022,7 @@
       </div>
     </div>
   </section>
+  ${predLineHtml()}
   <section class="analisi">
     <h2>Analisi del gas erogato</h2>
     <div class="grid">
@@ -3240,6 +3261,7 @@
       </div>
     </div>
   </section>
+  ${predLineHtml()}
   <section>
     <div class="seq-title"><h2 style="border:none; padding:0; margin:0;">Sequenza operativa</h2><span class="badge">${window._fsSteps.length} passi</span></div>
     ${stepsHtml}
@@ -3247,7 +3269,7 @@
   <div class="notebox">Foglio preparatorio ad uso interno &mdash; non sostituisce Report o Registro di Miscelazione, che andranno generati e firmati dal blender al momento della ricarica effettiva.</div>
   <footer>
     <span>Generato da BlendingStation</span>
-    <span>Modello: ${(localStorage.getItem('gasModel') === 'real') ? 'GAS REALE (' + (isFinite(parseFloat(document.getElementById('gasTemp').value)) ? parseFloat(document.getElementById('gasTemp').value) : 20) + ' \u00b0C)' : 'GAS IDEALE'}</span>
+    <span>Modello: ${((localStorage.getItem('gasModel') || 'real') === 'real') ? 'GAS REALE (' + (isFinite(parseFloat(document.getElementById('gasTemp').value)) ? parseFloat(document.getElementById('gasTemp').value) : 20) + ' \u00b0C)' : 'GAS IDEALE'}</span>
     <span>Ordine gas: ${document.getElementById('fillOrder') ? document.getElementById('fillOrder').selectedOptions[0].text : ''}</span>
   </footer>
 </div>
@@ -3434,6 +3456,69 @@
         return dbar;
     }
 
+    // Miscela PREVISTA dal piano: parte dal residuo (dopo lo scarico) e aggiunge, passo per passo,
+    // le moli che portano la bombola alle pressioni mostrate (stesso modello a gas reale, T in C).
+    function predictMixFromSteps(oS, hS, pStart, steps, T_C, tfO2, tfHe, tfN2, oPurity, hePurity) {
+        const nS = Math.max(0, 1 - oS - hS);
+        const pressureOf = function (o, h, n) {
+            const tot = o + h + n;
+            if (tot <= 0) return 0;
+            let P = tot;
+            for (let i = 0; i < 200; i++) {
+                const Pn = tot * zMix(o / tot, h / tot, n / tot, Math.max(P, 1e-6), T_C);
+                if (Math.abs(Pn - P) < 1e-9) { P = Pn; break; }
+                P = Pn;
+            }
+            return P;
+        };
+        const tot0 = pStart > 0 ? pStart / zMix(oS, hS, nS, pStart, T_C) : 0;
+        let mO = tot0 * oS, mH = tot0 * hS, mN = tot0 * nS, pLast = pStart > 0 ? pStart : 0, did = false;
+        (steps || []).forEach(function (s) {
+            if (s.type === 'DRAIN') return;
+            did = true;
+            let lo = 0, hi = 400;
+            for (let i = 0; i < 100; i++) {
+                const a = (lo + hi) / 2;
+                let o = mO, h = mH, n = mN;
+                if (s.type === 'O2') { o += a * oPurity; n += a * (1 - oPurity); }
+                else if (s.type === 'HE') { h += a * hePurity; n += a * (1 - hePurity); }
+                else { o += a * tfO2; h += a * tfHe; n += a * tfN2; }
+                if (pressureOf(o, h, n) < s.fino) lo = a; else hi = a;
+            }
+            const a = (lo + hi) / 2;
+            if (s.type === 'O2') { mO += a * oPurity; mN += a * (1 - oPurity); }
+            else if (s.type === 'HE') { mH += a * hePurity; mN += a * (1 - hePurity); }
+            else { mO += a * tfO2; mH += a * tfHe; mN += a * tfN2; }
+            pLast = s.fino;
+        });
+        const t = mO + mH + mN;
+        if (!did || t <= 0) return null;
+        return { o: 100 * mO / t, h: 100 * mH / t, n: 100 * mN / t, P: pLast, T: T_C };
+    }
+    // Riga unica per i documenti: tipo di gas + miscela prevista dal piano (gas reale alla temperatura impostata)
+    function predLineHtml() {
+        const pm = window._predMix;
+        if (!pm) return '';
+        const f = function (x) { return x.toFixed(1); };
+        const oR = Math.round(pm.o), hR = Math.round(pm.h);
+        let kind;
+        if (pm.o >= 95) kind = 'OSSIGENO PURO';
+        else if (pm.h < 1 && pm.o <= 22) kind = 'ARIA';
+        else if (pm.h < 1) kind = 'NITROX ' + oR;
+        else if (pm.n < 1) kind = 'HELIOX ' + oR + '/' + hR;
+        else kind = 'TRIMIX ' + oR + '/' + hR;
+        const cell = function (lab, val, col) {
+            return '<div style="text-align:center; min-width:92px;"><div style="font-size:11px; font-weight:700; letter-spacing:.5px; color:#475569;">' + lab + '</div>' +
+                '<div style="font-family:\'Courier New\',monospace; font-size:26px; font-weight:800; line-height:1.1; color:' + col + ';">' + val + '<span style="font-size:14px; font-weight:700;"> %</span></div></div>';
+        };
+        return '<div style="margin:14px 0 18px; padding:12px 16px; border:2px solid #1e293b; border-radius:6px; font-family:Arial,sans-serif; background:#f8fafc;">' +
+            '<div style="display:flex; justify-content:space-between; align-items:center; gap:14px;">' +
+            '<div><div style="font-size:10px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:#475569;">Miscela prevista dal piano</div>' +
+            '<div style="font-size:30px; font-weight:900; letter-spacing:.5px; color:#0f172a; line-height:1.15;">' + kind + '</div></div>' +
+            '<div style="display:flex; gap:10px; align-items:center;">' + cell('O&#8322;', f(pm.o), '#000000') + cell('He', f(pm.h), '#000000') + cell('N&#8322;', f(pm.n), '#000000') + '</div></div>' +
+            '<div style="margin-top:6px; font-size:10px; color:#64748b;">Stima con gas reale a ' + pm.T + ' &deg;C, a ' + f(pm.P) + ' bar. Il valore che fa fede &egrave; quello misurato dall\'analizzatore.</div></div>';
+    }
+
     function solveRealGas(oS, hS, pS, oE, hE, pE, tfO2, tfHe, tfN2, T_C, oPurity, hePurity, order) {
         // Calcolo a STATO UNICO: la bombola e' un solo sistema fisico. Le moli totali di ogni
         // stato (residuo, miscela finale, dopo ogni gas aggiunto) si ricavano dalla Z della
@@ -3527,7 +3612,7 @@
     // Il "Riscaldamento %" dipende dal modello gas: il modello reale spiega gia' una parte del
     // calo di pressione (Z a caldo e a freddo), quindi serve una percentuale piu' bassa.
     // Si ricorda un valore per modello (predefiniti: ideale 40, reale 27).
-    function hotModel() { return localStorage.getItem('gasModel') === 'real' ? 'real' : 'ideal'; }
+    function hotModel() { return (localStorage.getItem('gasModel') || 'real') === 'real' ? 'real' : 'ideal'; }
     function syncHotK() {
         const m = hotModel();
         if (_hotKModel === m) return;
@@ -3562,7 +3647,7 @@
         const cv = 1.5 * h + 2.5 * (1 - h);            // in unita' di R: He monoatomico, O2/N2 biatomici
         const gamma = (cv + 1) / cv;
         const k = Math.min(1, Math.max(0, (parseFloat(document.getElementById('hotK').value) || 0) / 100));
-        const real = (localStorage.getItem('gasModel') || 'ideal') === 'real';
+        const real = (localStorage.getItem('gasModel') || 'real') === 'real';
         const Z = (p, T) => real ? zMix(o, h, n, p, T) : 1;
         // Frazione "pre aria": il compressore parte (a freddo) da P0 = frac * P_freddo finale
         const frac = window._hotPreAirFrac || 0;
@@ -3656,7 +3741,7 @@
     }
 
     function initGasModel() {
-        const saved = localStorage.getItem('gasModel') || 'ideal';
+        const saved = localStorage.getItem('gasModel') || 'real';
         setGasModel(saved);
         const savedTemp = localStorage.getItem('gasTemp');
         if (savedTemp) document.getElementById('gasTemp').value = savedTemp;
@@ -4095,7 +4180,7 @@ function mobileNav(tab) {
         const fss = document.getElementById('fontSlider');
         if (fsm && fss) fsm.value = fss.value;
         // Sync gas model buttons
-        const model = localStorage.getItem('gasModel') || 'ideal';
+        const model = localStorage.getItem('gasModel') || 'real';
         const bi = document.getElementById('btnGasIdealeMobile');
         const br = document.getElementById('btnGasRealeMobile');
         if (bi && br) {
