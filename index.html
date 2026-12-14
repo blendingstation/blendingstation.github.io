@@ -167,6 +167,8 @@
         .op-gas-name { color: #fff; font-weight: 800; font-size: 1.1em; text-transform: uppercase; }
         .op-quota-val { color: var(--accent); font-size: 1.3em; font-weight: 800; font-family: 'Azeret Mono'; }
         .op-row-drain { background: rgba(239, 68, 68, 0.25) !important; border-left: 8px solid #ef4444 !important; }
+        .op-row-pred { margin-top: 14px; border-top: 1px solid rgba(255,255,255,0.12); }
+        .op-row-pred .op-action-text { letter-spacing: 0.08em; }
         
         .footer-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 20px; padding: 25px; border-top: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.15); }
         .footer-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 20px; min-width: 0; }
@@ -1249,7 +1251,7 @@
 
         <div style="border-top:1px solid var(--border-ui); padding-top:14px; text-align:center; font-size:0.7em; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--text);">
             Copyright © 2026 <b>Blending Station</b><br>
-            All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v2.05</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br>
+            All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v2.06</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br>
             <span style="font-size:0.9em; font-weight:600; text-transform:none; letter-spacing:0; color:#475569; margin-top:4px; display:block;"><span id="lg_createdby_m">Creato e pensato da</span> <b style="color:var(--accent);">Kiko</b></span>
         </div>
     </div>
@@ -1517,7 +1519,7 @@
             <span id="lg_disclaimer_d">Nota Legale: Questo strumento è destinato esclusivamente a gas blender certificati. Le miscele di gas devono essere sempre analizzate e validate prima dell'uso. Blending Station declina ogni responsabilità per uso improprio o errori di ricarica.</span>
         </p>
         <div class="footer-copyright">
-            Copyright © 2026 <b>Blending Station</b> | All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v2.05</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br><span style="font-size:0.85em; font-weight:600; text-transform:none; letter-spacing:0; color:#475569;"><span id="lg_createdby_d">Creato e pensato da</span> <b style="color:var(--accent);">Kiko</b></span>
+            Copyright © 2026 <b>Blending Station</b> | All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v2.06</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br><span style="font-size:0.85em; font-weight:600; text-transform:none; letter-spacing:0; color:#475569;"><span id="lg_createdby_d">Creato e pensato da</span> <b style="color:var(--accent);">Kiko</b></span>
         </div>
     </div>
 </footer>
@@ -2264,6 +2266,10 @@
             }
         });
         window._predMix = predictMixFromSteps(oS, hS, Math.max(0, pStartreale), window._fsSteps, gasTemp, tfO2, tfHe, tfN2, oPurity, hePurity);
+        if (window._predMix) {
+            const pm = window._predMix;
+            html += `<div class="op-row op-row-pred"><span class="op-action-text">PREVISTA</span><span></span><div class="op-center-block"><div class="op-group"></div><div class="op-group"><span class="op-label-top">gas reale, ${pm.T} &deg;C</span><span class="op-gas-name">${predKind(pm)}</span></div><div class="op-group"><span class="op-label-top">a</span><span class="op-quota-val">${pm.P.toFixed(1)} bar</span></div></div><span></span><div class="mix-box">${pm.o.toFixed(1)} / ${pm.h.toFixed(1)} / ${pm.n.toFixed(1)}</div></div>`;
+        }
         document.getElementById('steps').innerHTML = html;
 
         const profile = document.getElementById('priceProfile').value;
@@ -3495,28 +3501,24 @@
         if (!did || t <= 0) return null;
         return { o: 100 * mO / t, h: 100 * mH / t, n: 100 * mN / t, P: pLast, T: T_C };
     }
-    // Riga unica per i documenti: tipo di gas + miscela prevista dal piano (gas reale alla temperatura impostata)
+    // Tipo di gas della miscela prevista (es. TRIMIX 50/30, NITROX 32)
+    function predKind(pm) {
+        const oR = Math.round(pm.o), hR = Math.round(pm.h);
+        if (pm.o >= 95) return 'OSSIGENO PURO';
+        if (pm.h < 1 && pm.o <= 22) return 'ARIA';
+        if (pm.h < 1) return 'NITROX ' + oR;
+        if (pm.n < 1) return 'HELIOX ' + oR + '/' + hR;
+        return 'TRIMIX ' + oR + '/' + hR;
+    }
+    // Sezione per i documenti (stessa grafica dei campi esistenti): tipo di gas + miscela prevista dal piano
     function predLineHtml() {
         const pm = window._predMix;
         if (!pm) return '';
         const f = function (x) { return x.toFixed(1); };
-        const oR = Math.round(pm.o), hR = Math.round(pm.h);
-        let kind;
-        if (pm.o >= 95) kind = 'OSSIGENO PURO';
-        else if (pm.h < 1 && pm.o <= 22) kind = 'ARIA';
-        else if (pm.h < 1) kind = 'NITROX ' + oR;
-        else if (pm.n < 1) kind = 'HELIOX ' + oR + '/' + hR;
-        else kind = 'TRIMIX ' + oR + '/' + hR;
-        const cell = function (lab, val, col) {
-            return '<div style="text-align:center; min-width:92px;"><div style="font-size:11px; font-weight:700; letter-spacing:.5px; color:#475569;">' + lab + '</div>' +
-                '<div style="font-family:\'Courier New\',monospace; font-size:26px; font-weight:800; line-height:1.1; color:' + col + ';">' + val + '<span style="font-size:14px; font-weight:700;"> %</span></div></div>';
-        };
-        return '<div style="margin:14px 0 18px; padding:12px 16px; border:2px solid #1e293b; border-radius:6px; font-family:Arial,sans-serif; background:#f8fafc;">' +
-            '<div style="display:flex; justify-content:space-between; align-items:center; gap:14px;">' +
-            '<div><div style="font-size:10px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:#475569;">Miscela prevista dal piano</div>' +
-            '<div style="font-size:30px; font-weight:900; letter-spacing:.5px; color:#0f172a; line-height:1.15;">' + kind + '</div></div>' +
-            '<div style="display:flex; gap:10px; align-items:center;">' + cell('O&#8322;', f(pm.o), '#000000') + cell('He', f(pm.h), '#000000') + cell('N&#8322;', f(pm.n), '#000000') + '</div></div>' +
-            '<div style="margin-top:6px; font-size:10px; color:#64748b;">Stima con gas reale a ' + pm.T + ' &deg;C, a ' + f(pm.P) + ' bar. Il valore che fa fede &egrave; quello misurato dall\'analizzatore.</div></div>';
+        const fld = function (lab, val) { return '<div class="field auto"><label>' + lab + '</label><div class="box">' + val + '</div></div>'; };
+        return '<section><h2>Miscela prevista dal piano</h2>' +
+            '<div class="grid" style="grid-template-columns:1.5fr 1fr 1fr 1fr;">' + fld('Tipo di gas', predKind(pm)) + fld('O2%', f(pm.o)) + fld('He%', f(pm.h)) + fld('N2%', f(pm.n)) + '</div>' +
+            '<div style="font-size:9.5px; color:#64748b; margin-top:5px;">Stima con gas reale a ' + pm.T + ' &deg;C, a ' + f(pm.P) + ' bar. Fa fede il valore misurato dall\'analizzatore.</div></section>';
     }
 
     function solveRealGas(oS, hS, pS, oE, hE, pE, tfO2, tfHe, tfN2, T_C, oPurity, hePurity, order) {
