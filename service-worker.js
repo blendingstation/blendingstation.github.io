@@ -1,4 +1,4 @@
-const CACHE_NAME = 'blending-station-v56';
+const CACHE_NAME = 'blending-station-v58';
 const ASSETS = [
   './',
   './index.html',
