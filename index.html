@@ -994,7 +994,7 @@
                     .hc-i { width:18px; height:18px; margin-left:4px; padding:0; border-radius:50%; border:1.5px solid var(--accent); background:transparent; color:var(--accent); font-family:inherit; font-size:11px; font-weight:800; font-style:italic; line-height:1; cursor:pointer; vertical-align:middle; }
                     #hotInfo { display:none; margin-top:10px; padding:10px 12px; border-radius:10px; border:1px solid var(--border-ui); background:var(--input-bg); font-size:0.78em; font-weight:600; line-height:1.45; }
                 </style>
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; align-items:end;">
                     <div class="input-group" style="grid-column: span 2;"><label><span id="hc_p">Bar a caldo</span> <button type="button" class="hc-i" onclick="toggleHotInfo('p')" aria-label="info">i</button></label><input type="number" inputmode="decimal" onfocus="this.select()" id="hotP" placeholder="230" oninput="updateHotCalc()"></div>
                     <div class="input-group"><label><span id="hc_amb">Temp. a freddo</span> <button type="button" class="hc-i" onclick="toggleHotInfo('amb')" aria-label="info">i</button></label><input type="number" inputmode="decimal" onfocus="this.select()" id="hotAmb" value="20" oninput="updateHotCalc()"></div>
                     <div class="input-group"><label><span id="hc_k">Riscaldamento %</span> <button type="button" class="hc-i" onclick="toggleHotInfo('k')" aria-label="info">i</button></label><input type="number" inputmode="decimal" onfocus="this.select()" id="hotK" value="40" min="0" max="100" oninput="updateHotCalc()"></div>
@@ -1249,7 +1249,7 @@
 
         <div style="border-top:1px solid var(--border-ui); padding-top:14px; text-align:center; font-size:0.7em; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--text);">
             Copyright © 2026 <b>Blending Station</b><br>
-            All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v2.01</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br>
+            All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v2.03</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br>
             <span style="font-size:0.9em; font-weight:600; text-transform:none; letter-spacing:0; color:#475569; margin-top:4px; display:block;"><span id="lg_createdby_m">Creato e pensato da</span> <b style="color:var(--accent);">Kiko</b></span>
         </div>
     </div>
@@ -1517,7 +1517,7 @@
             <span id="lg_disclaimer_d">Nota Legale: Questo strumento è destinato esclusivamente a gas blender certificati. Le miscele di gas devono essere sempre analizzate e validate prima dell'uso. Blending Station declina ogni responsabilità per uso improprio o errori di ricarica.</span>
         </p>
         <div class="footer-copyright">
-            Copyright © 2026 <b>Blending Station</b> | All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v2.01</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br><span style="font-size:0.85em; font-weight:600; text-transform:none; letter-spacing:0; color:#475569;"><span id="lg_createdby_d">Creato e pensato da</span> <b style="color:var(--accent);">Kiko</b></span>
+            Copyright © 2026 <b>Blending Station</b> | All Rights Reserved | Tool Version: <b onclick="handleTitleTap()" style="cursor:pointer;" title="Tap 5x per log errori">v2.03</b><br><span style="text-transform:none; letter-spacing:0; font-weight:600;"><a href="#" onclick="SettingsBackup.exportFile();return false;" style="color:var(--accent);">Esporta impostazioni</a> · <a href="#" onclick="SettingsBackup.importFile();return false;" style="color:var(--accent);">Importa impostazioni</a></span><br><span style="font-size:0.85em; font-weight:600; text-transform:none; letter-spacing:0; color:#475569;"><span id="lg_createdby_d">Creato e pensato da</span> <b style="color:var(--accent);">Kiko</b></span>
         </div>
     </div>
 </footer>
@@ -2220,16 +2220,20 @@
         }
 
         let runningP = Math.max(0, pStartreale), rO2 = Math.max(0, pStartreale) * oS, rHe = Math.max(0, pStartreale) * hS;
+        // Gas reale: la composizione dopo ogni passo si calcola dalle MOLI (come legge l'analizzatore),
+        // non dal rapporto tra pressioni parziali, che e' valido solo per il gas ideale.
+        const _useMoles = (gasModel === 'real' && _realSol);
+        let mN = _useMoles ? _realSol.nTotS : 0, mO = mN * oS, mH = mN * hS;
         stepsData.forEach(s => {
             if(s.d > 0.05) {
                 runningP += s.d;
-                if (gasModel === 'real' && _realSol && runningP >= pE - 0.5) {
-                    // Final step: use mole-based composition from vdW solver.
-                    // L'Aria/gas di completamento porta con sé anche una quota di
-                    // O2 ed Elio (tfO2/tfHe) — va sommata, non solo la parte dedicata.
-                    const nTotF = _realSol.nTotS + _realSol.dn_he + _realSol.dn_o2 + _realSol.dn_air;
-                    rO2 = (_realSol.nTotS * oS + _realSol.dn_o2 * oPurity + _realSol.dn_air * tfO2) / nTotF * runningP;
-                    rHe = (_realSol.nTotS * hS + _realSol.dn_he * hePurity + _realSol.dn_air * tfHe) / nTotF * runningP;
+                if (_useMoles) {
+                    // L'Aria/gas di completamento porta con sé anche una quota di O2 ed Elio (tfO2/tfHe).
+                    if (s.type === 'O2')       { mN += _realSol.dn_o2;  mO += _realSol.dn_o2 * oPurity; }
+                    else if (s.type === 'HE')  { mN += _realSol.dn_he;  mH += _realSol.dn_he * hePurity; }
+                    else                       { mN += _realSol.dn_air; mO += _realSol.dn_air * tfO2; mH += _realSol.dn_air * tfHe; }
+                    rO2 = mN > 0 ? (mO / mN) * runningP : 0;
+                    rHe = mN > 0 ? (mH / mN) * runningP : 0;
                 } else {
                     rHe += (s.type === 'HE' ? s.d * hePurity : (s.type === 'AIR' ? s.d * tfHe : 0));
                     rO2 += (s.type === 'O2' ? s.d * oPurity : (s.type === 'AIR' ? s.d * tfO2 : 0));
@@ -3243,6 +3247,7 @@
   <div class="notebox">Foglio preparatorio ad uso interno &mdash; non sostituisce Report o Registro di Miscelazione, che andranno generati e firmati dal blender al momento della ricarica effettiva.</div>
   <footer>
     <span>Generato da BlendingStation</span>
+    <span>Modello: ${(localStorage.getItem('gasModel') === 'real') ? 'GAS REALE (' + (isFinite(parseFloat(document.getElementById('gasTemp').value)) ? parseFloat(document.getElementById('gasTemp').value) : 20) + ' \u00b0C)' : 'GAS IDEALE'}</span>
     <span>Ordine gas: ${document.getElementById('fillOrder') ? document.getElementById('fillOrder').selectedOptions[0].text : ''}</span>
   </footer>
 </div>
